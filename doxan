@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Doxan A James - Survival</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      overflow: hidden;
+      font-family: Arial, sans-serif;
+      background: #000;
+      color: #fff;
+    }
+    #ui {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      z-index: 10;
+      background: rgba(0,0,0,0.6);
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    #ui input {
+      padding: 4px 6px;
+      margin-right: 4px;
+      font-size: 13px;
+    }
+    #ui button {
+      padding: 4px 8px;
+      font-size: 13px;
+      cursor: pointer;
+      background: #1e90ff;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+    }
+    #message {
+      margin-top: 6px;
+      font-size: 13px;
+      color: #ffd700;
+    }
+    #centerText {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 9;
+      text-align: center;
+      font-size: 26px;
+      font-weight: bold;
+      text-shadow: 0 0 10px #000;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="ui">
+    <div><strong>Doxan A James – Survival</strong></div>
+    <div style="margin-top:4px;">
+      <input id="playerNameInput" type="text" placeholder="Enter your name" />
+      <button id="startBtn">Start</button>
+    </div>
+    <div id="message">Use W A S D to move. Survive Doxan.</div>
+  </div>
+  <div id="centerText">Enter your name and press Start</div>
+
+  <!-- Three.js CDN -->
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+
+  <script>
+    // Basic setup
+    let scene, camera, renderer;
+    let player, doxan, floor;
+    let keys = {};
+    let gameStarted = false;
+    let gameOver = false;
+    let playerName = "Player";
+    let survivalTime = 0;
+    let lastTime = performance.now();
+
+    const centerText = document.getElementById('centerText');
+    const messageEl = document.getElementById('message');
+    const nameInput = document.getElementById('playerNameInput');
+    const startBtn = document.getElementById('startBtn');
+
+    startBtn.addEventListener('click', () => {
+      const val = nameInput.value.trim();
+      playerName = val || "Player";
+      resetGame();
+      gameStarted = true;
+      gameOver = false;
+      survivalTime = 0;
+      centerText.textContent = "Survive Doxan...";
+      messageEl.textContent = `Good luck, ${playerName}. Use W A S D to move.`;
+    });
+
+    function init() {
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x050509);
+
+      camera = new THREE.PerspectiveCamera(
+        75,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        1000
+      );
+      camera.position.set(0, 6, 10);
+      camera.lookAt(0, 0, 0);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      document.body.appendChild(renderer.domElement);
+
+      // Lights
+      const ambient = new THREE.AmbientLight(0x404040, 0.8);
+      scene.add(ambient);
+
+      const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+      dirLight.position.set(5, 10, 5);
+      scene.add(dirLight);
+
+      // Floor (like a dark room)
+      const floorGeo = new THREE.PlaneGeometry(40, 40);
+      const floorMat = new THREE.MeshStandardMaterial({ color: 0x111111 });
+      floor = new THREE.Mesh(floorGeo, floorMat);
+      floor.rotation.x = -Math.PI / 2;
+      scene.add(floor);
+
+      // Player (cube)
+      const playerGeo = new THREE.BoxGeometry(1, 1.5, 1);
+      const playerMat = new THREE.MeshStandardMaterial({ color: 0x00ff88 });
+      player = new THREE.Mesh(playerGeo, playerMat);
+      player.position.set(0, 0.75, 0);
+      scene.add(player);
+
+      // Doxan (red dog-like box)
+      const doxanGeo = new THREE.BoxGeometry(1.4, 1, 2);
+      const doxanMat = new THREE.MeshStandardMaterial({ color: 0xff2222 });
+      doxan = new THREE.Mesh(doxanGeo, doxanMat);
+      doxan.position.set(0, 0.5, -10);
+      scene.add(doxan);
+
+      window.addEventListener('resize', onWindowResize);
+      window.addEventListener('keydown', (e) => keys[e.key.toLowerCase()] = true);
+      window.addEventListener('keyup', (e) => keys[e.key.toLowerCase()] = false);
+
+      animate();
+    }
+
+    function resetGame() {
+      player.position.set(0, 0.75, 0);
+      doxan.position.set(0, 0.5, -10);
+      centerText.style.color = "#ffffff";
+    }
+
+    function onWindowResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    function updatePlayer(delta) {
+      const speed = 6; // movement speed
+      if (keys['w']) player.position.z -= speed * delta;
+      if (keys['s']) player.position.z += speed * delta;
+      if (keys['a']) player.position.x -= speed * delta;
+      if (keys['d']) player.position.x += speed * delta;
+
+      // Keep player inside room
+      player.position.x = Math.max(-18, Math.min(18, player.position.x));
+      player.position.z = Math.max(-18, Math.min(18, player.position.z));
+    }
+
+    function updateDoxan(delta) {
+      // Simple chase AI: move towards player
+      const chaseSpeed = 3.2;
+      const dx = player.position.x - doxan.position.x;
+      const dz = player.position.z - doxan.position.z;
+      const dist = Math.sqrt(dx*dx + dz*dz) || 0.0001;
+
+      // Move
+      doxan.position.x += (dx / dist) * chaseSpeed * delta;
+      doxan.position.z += (dz / dist) * chaseSpeed * delta;
+
+      // Face player
+      doxan.rotation.y = Math.atan2(dx, dz);
+    }
+
+    function checkCollision() {
+      const dx = player.position.x - doxan.position.x;
+      const dz = player.position.z - doxan.position.z;
+      const dist = Math.sqrt(dx*dx + dz*dz);
+      return dist < 1.2; // collision radius
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const now = performance.now();
+      const delta = (now - lastTime) / 1000;
+      lastTime = now;
+
+      if (gameStarted && !gameOver) {
+        survivalTime += delta;
+        updatePlayer(delta);
+        updateDoxan(delta);
+
+        if (checkCollision()) {
+          gameOver = true;
+          centerText.style.color = "#ff4444";
+          centerText.textContent = `Doxan caught you, ${playerName}. You survived ${survivalTime.toFixed(1)}s.`;
+          messageEl.textContent = "Press Start to try again.";
+        } else {
+          centerText.textContent = `${playerName} – Survive Doxan... (${survivalTime.toFixed(1)}s)`;
+        }
+      }
+
+      // Slight camera follow
+      camera.position.x += (player.position.x - camera.position.x) * 0.05;
+      camera.position.z += (player.position.z + 10 - camera.position.z) * 0.05;
+      camera.lookAt(player.position.x, 0.75, player.position.z);
+
+      renderer.render(scene, camera);
+    }
+
+    init();
+  </script>
+</body>
+</html>
